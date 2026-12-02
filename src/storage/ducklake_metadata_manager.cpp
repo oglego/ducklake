@@ -5181,7 +5181,13 @@ string DuckLakeMetadataManager::WriteNewInlinedTables(DuckLakeSnapshot commit_sn
 		if (!CanInlineColumns(table_ptr->columns)) {
 			continue;
 		}
-		GetInlinedTableQueries(commit_snapshot, *table_ptr, inlined_tables, inlined_table_queries);
+		// a lazy table gets its inlined table in WriteNewInlinedData, at the next inlined insert
+		auto lazy_creation =
+		    catalog.GetConfigOption<string>("lazy_inlined_table_creation", table.schema_id, table.id, "false");
+		if (lazy_creation != "true") {
+			GetInlinedTableQueries(commit_snapshot, *table_ptr, inlined_tables, inlined_table_queries);
+		}
+		// an empty table of the previous layout is dropped either way
 		if (replaced_tables.count(table.id) && DroppedTablesStayReadable()) {
 			auto replaced_entry = catalog.GetEntryById(transaction, transaction.GetSnapshot(), table.id);
 			if (replaced_entry) {

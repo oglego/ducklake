@@ -771,6 +771,7 @@ static const unordered_map<string, config_option_parser_t> &ConfigOptionParsers(
 	    {"parquet_version", ParseParquetVersion},
 	    {"parquet_compression_level", ParseCompressionLevel},
 	    {"data_inlining_row_limit", ParseUnsignedInteger},
+	    {"lazy_inlined_table_creation", ParseBoolean},
 	    {"parquet_row_group_size", ParseRowGroupSize},
 	    {"parquet_row_group_size_bytes", ParseRowGroupSizeBytes},
 	    {"target_file_size", ParseMemorySize},
