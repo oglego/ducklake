@@ -1,0 +1,89 @@
+# name: test/sql/data_inlining/lazy_inlined_table_creation.test
+# description: the inlined table of a new table is created at its first inlined insert
+# group: [data_inlining]
+
+require ducklake
+
+require parquet
+
+test-env DUCKLAKE_CONNECTION {TEST_DIR}/{UUID}.db
+
+test-env DATA_PATH {TEST_DIR}
+
+statement ok
+SET ducklake_lazy_inlined_table_creation = true
+
+statement ok
+ATTACH 'ducklake:{DUCKLAKE_CONNECTION}' AS ducklake (DATA_PATH '{DATA_PATH}/lazy_inlined_files', METADATA_CATALOG 'ducklake_meta')
+
+statement ok
+CREATE TABLE ducklake.t1(i INTEGER, j VARCHAR);
+
+statement ok
+CREATE TABLE ducklake.t2(i INTEGER);
+
+# no inlined table exists before the first inlined insert
+query I
+SELECT count(*) FROM ducklake_meta.ducklake_inlined_data_tables
+----
+0
+
+# an empty table reads fine without an inlined table
+query I
+SELECT count(*) FROM ducklake.t1
+----
+0
+
+statement ok
+INSERT INTO ducklake.t1 VALUES (1, 'a'), (2, 'b');
+
+# only the written table got one
+query I
+SELECT count(*) FROM ducklake_meta.ducklake_inlined_data_tables
+----
+1
+
+query IT
+SELECT * FROM ducklake.t1 ORDER BY i
+----
+1	a
+2	b
+
+# a second connection sees the rows inlined after it attached
+statement ok
+ATTACH 'ducklake:{DUCKLAKE_CONNECTION}' AS ducklake2 (DATA_PATH '{DATA_PATH}/lazy_inlined_files', METADATA_CATALOG 'ducklake_meta')
+
+statement ok
+INSERT INTO ducklake2.t2 VALUES (7);
+
+query I
+SELECT i FROM ducklake.t2
+----
+7
+
+# create and insert in one transaction
+statement ok
+BEGIN
+
+statement ok
+CREATE TABLE ducklake.t3(i INTEGER);
+
+statement ok
+INSERT INTO ducklake.t3 VALUES (3);
+
+statement ok
+COMMIT
+
+query I
+SELECT i FROM ducklake.t3
+----
+3
+
+# a renamed table keeps its inlined rows
+statement ok
+ALTER TABLE ducklake.t1 RENAME TO t1_renamed
+
+query I
+SELECT count(*) FROM ducklake.t1_renamed
+----
+2

@@ -5157,9 +5157,15 @@ string DuckLakeMetadataManager::WriteNewInlinedTables(DuckLakeSnapshot commit_sn
 	vector<string> inlined_tables;
 	string inlined_table_queries;
 	string drop_queries;
+	bool lazy_creation = false;
+	context.TryGetCurrentSetting("ducklake_lazy_inlined_table_creation", lazy_creation);
 	for (auto &table : new_tables) {
 		if (catalog.DataInliningRowLimit(context, table.schema_id, table.id) == 0 || IsTransactionLocal(table.id)) {
 			// not inlining for this table or inlining is for a table on this transaction, hence handled there - skip it
+			continue;
+		}
+		if (lazy_creation && !replaced_tables.count(table.id)) {
+			// a created table gets its inlined table in WriteNewInlinedData, at the first inlined insert
 			continue;
 		}
 		// If columns are empty (e.g., for renamed tables), fetch them from the catalog
